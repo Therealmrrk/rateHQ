@@ -1,0 +1,65 @@
+"""
+WhatsApp webhook (Twilio Sandbox). Deploy this, point Twilio's sandbox
+"WHEN A MESSAGE COMES IN" webhook at:  https://<your-deployed-url>/whatsapp
+
+Supported messages (case-insensitive), e.g.:
+    NGN XOF
+    USD NGN
+    rate ngn usd
+"""
+
+import re
+from flask import Flask, request
+from twilio.twiml.messaging_response import MessagingResponse
+from db import get_latest_rate, init_db
+
+app = Flask(__name__)
+init_db()
+
+SUPPORTED = {"NGN", "XOF", "USD"}
+HELP_TEXT = (
+    "I track NGN, XOF and USD parallel-market rates.\n"
+    "Send two currency codes, e.g.:\n"
+    "  NGN XOF\n"
+    "  USD NGN"
+)
+
+
+def parse_pair(text: str):
+    codes = re.findall(r"[A-Za-z]{3}", text.upper())
+    if len(codes) < 2:
+        return None
+    base, quote = codes[0], codes[1]
+    if base not in SUPPORTED or quote not in SUPPORTED or base == quote:
+        return None
+    return f"{base}_{quote}"
+
+
+@app.route("/whatsapp", methods=["POST"])
+def whatsapp_reply():
+    incoming = request.values.get("Body", "").strip()
+    resp = MessagingResponse()
+    msg = resp.message()
+
+    pair = parse_pair(incoming)
+    if pair is None:
+        msg.body(HELP_TEXT)
+        return str(resp)
+
+    data = get_latest_rate(pair)
+    if data is None:
+        msg.body(f"No rate on file yet for {pair.replace('_', '/')}. Try again shortly.")
+        return str(resp)
+
+    base, quote = pair.split("_")
+    msg.body(
+        f"1 {base} = {data['rate']:.4f} {quote}\n"
+        f"Updated: {data['timestamp']}\n"
+        f"Source: {data['source']}\n"
+        f"(Indicative parallel-market estimate — not an official/bank rate.)"
+    )
+    return str(resp)
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)
