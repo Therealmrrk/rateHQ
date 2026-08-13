@@ -41,8 +41,8 @@ def compute_pairs(ngn_per_usd: float) -> dict:
     return {
         "NGN_USD": (ngn_per_usd, "manual (parallel market)"),
         "USD_NGN": (1 / ngn_per_usd, "manual (parallel market)"),
-        "NGN_XOF": (ngn_per_xof, eur_ngn_source),
-        "XOF_NGN": (xof_per_ngn, eur_ngn_source),
+        "XOF_NGN": (ngn_per_xof, eur_ngn_source),
+        "NGN_XOF": (xof_per_ngn, eur_ngn_source),
     }
 
 
