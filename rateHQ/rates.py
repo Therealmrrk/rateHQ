@@ -61,7 +61,8 @@ def scrape_usd_ngn_rate() -> float:
         timeout=10,
     )
     resp.raise_for_status()
-    match = re.search(r"equals\s+(\d[\d,]*)\s*Naira", resp.text)
+    text = re.sub(r"<[^>]+>", " ", resp.text)  # strip HTML tags first
+    match = re.search(r"equals\s+(\d[\d,]*)\s*Naira", text)
     if not match:
         raise ValueError("Couldn't find rate on page — site format may have changed")
     return float(match.group(1).replace(",", ""))
