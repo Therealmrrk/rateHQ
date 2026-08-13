@@ -8,6 +8,7 @@ Supported messages (case-insensitive), e.g.:
     rate ngn usd
 """
 
+import os
 import re
 from flask import Flask, request
 from twilio.twiml.messaging_response import MessagingResponse
@@ -33,6 +34,27 @@ def parse_pair(text: str):
     if base not in SUPPORTED or quote not in SUPPORTED or base == quote:
         return None
     return f"{base}_{quote}"
+
+
+@app.route("/update", methods=["POST"])
+def update_rate():
+    if request.headers.get("X-Update-Key") != os.environ.get("UPDATE_KEY"):
+        return "unauthorized", 401
+    
+    rate_val = request.values.get("rate")
+    if not rate_val:
+        return "missing 'rate' parameter", 400
+        
+    try:
+        ngn_per_usd = float(rate_val)
+    except ValueError:
+        return "invalid 'rate' parameter", 400
+
+    from rates import compute_pairs
+    from db import save_rate
+    for pair, (rate, source) in compute_pairs(ngn_per_usd).items():
+        save_rate(pair, rate, source)
+    return "updated", 200
 
 
 @app.route("/whatsapp", methods=["POST"])
