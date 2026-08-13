@@ -87,3 +87,17 @@ def whatsapp_reply():
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
+
+@app.route("/auto-update", methods=["POST"])
+def auto_update():
+    if request.headers.get("X-Update-Key") != os.environ.get("UPDATE_KEY"):
+        return "unauthorized", 401
+    from rates import scrape_usd_ngn_rate, compute_pairs
+    from db import save_rate
+    try:
+        ngn_per_usd = scrape_usd_ngn_rate()
+    except Exception as e:
+        return f"scrape failed: {e}", 500
+    for pair, (rate, source) in compute_pairs(ngn_per_usd).items():
+        save_rate(pair, rate, source)
+    return f"updated at {ngn_per_usd}", 200

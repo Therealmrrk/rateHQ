@@ -15,7 +15,7 @@ Automating that scrape is a deliberate week-2+ decision, not a v1 blocker.
 """
 
 import requests
-
+import re
 XOF_PER_EUR = 655.957  # fixed CFA franc peg, does not change
 
 
@@ -51,3 +51,17 @@ if __name__ == "__main__":
     test = compute_pairs(ngn_per_usd=1408.0)
     for pair, (rate, source) in test.items():
         print(f"{pair}: {rate:.6f}  [{source}]")
+
+def scrape_usd_ngn_rate() -> float:
+    """Scrapes the free public Aboki Forex page. Fragile by nature —
+    if their wording changes, this breaks. That's why /update (manual)
+    stays in bot.py as a fallback, not removed."""
+    resp = requests.get(
+        "https://abokiforex.app/currency-converter/black-market-usd-dollars-to-naira-rate",
+        timeout=10,
+    )
+    resp.raise_for_status()
+    match = re.search(r"equals\s+(\d[\d,]*)\s*Naira", resp.text)
+    if not match:
+        raise ValueError("Couldn't find rate on page — site format may have changed")
+    return float(match.group(1).replace(",", ""))
